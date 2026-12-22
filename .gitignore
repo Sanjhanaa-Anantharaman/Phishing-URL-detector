@@ -3,4 +3,5 @@ __pychache__/
 *.pyc 
 .env
 data/raw/
+data/interim/
 data/processed/
