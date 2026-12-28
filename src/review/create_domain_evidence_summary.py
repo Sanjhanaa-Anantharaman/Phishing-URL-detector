@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
 INPUT_FILE = PROCESSED_DIR / "consolidated_evidence_report.csv"
@@ -81,10 +81,18 @@ def main():
 
     for domain, group in urls.groupby("registered_domain"):
         page_status = (
-            group["page_page_inspection_status"]
+            group["page_page_inspection_status"].astype("string").str.strip()
             if "page_page_inspection_status" in group.columns
-            else pd.Series(dtype="string")
+            else pd.Series(pd.NA, index=group.index, dtype="string")
         )
+
+        retry_status = (
+            group["retry_retry_status"].astype("string").str.strip()
+            if "retry_retry_status" in group.columns
+            else pd.Series(pd.NA, index=group.index, dtype="string")
+        )
+
+        effective_status = retry_status.combine_first(page_status)
 
         deep_status = (
             group["deep_deep_inspection_status"]
@@ -116,11 +124,20 @@ def main():
             ),
 
             "original_pages_inspected": (
-                page_status.eq("inspected").sum()
+                page_status.fillna("").eq("inspected").sum()
             ),
             "original_pages_not_inspected": (
-                page_status.ne("inspected").sum()
-                if len(page_status) else 0
+                page_status.fillna("").ne("inspected").sum()
+            ),
+
+            "retry_attempts": retry_status.notna().sum(),
+            "retry_inspected": retry_status.fillna("").eq("inspected").sum(),
+            "retry_http_errors": retry_status.fillna("").eq("http_error").sum(),
+            "effective_pages_inspected": (
+                effective_status.fillna("").eq("inspected").sum()
+            ),
+            "effective_pages_not_inspected": (
+                effective_status.fillna("").ne("inspected").sum()
             ),
 
             "deep_pages_inspected": deep_status.eq("inspected").sum(),
@@ -276,6 +293,12 @@ def main():
     print("\nURL evidence totals:")
     for column in [
         "url_evidence_total_urls",
+        "url_evidence_original_pages_inspected",
+        "url_evidence_retry_attempts",
+        "url_evidence_retry_inspected",
+        "url_evidence_retry_http_errors",
+        "url_evidence_effective_pages_inspected",
+        "url_evidence_effective_pages_not_inspected",
         "url_evidence_deep_pages_inspected",
         "url_evidence_deep_snapshot_http_errors",
         "url_evidence_pages_with_password_fields",

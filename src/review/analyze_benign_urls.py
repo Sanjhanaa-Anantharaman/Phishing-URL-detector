@@ -3,7 +3,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import pandas as pd
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
 df = pd.read_csv(PROCESSED_DIR / "benign_url_review.csv")

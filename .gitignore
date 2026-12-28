@@ -1,7 +1,19 @@
+# Python
 .venv/
-__pychache__/
-*.pyc 
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Environment / secrets
 .env
+.env.*
+
+# macOS
+.DS_Store
+
+# Datasets (generated locally; large raw/interim/processed files)
 data/raw/
 data/interim/
 data/processed/

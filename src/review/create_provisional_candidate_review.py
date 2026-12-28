@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
 DOMAIN_FILE = PROCESSED_DIR / "domain_evidence_summary.csv"
@@ -46,8 +46,8 @@ def main():
         "url_evidence_pages_with_external_form_actions",
         "url_evidence_pages_with_suspicious_phrases",
         "url_evidence_pages_with_brand_mentions",
-        "manual_domain_approved_for_benign_training",
-        "automated_domain_approved_for_benign_training",
+        "manual_approved_for_benign_training",
+        "approved_for_benign_training",
     ]
 
     domain_columns = [
@@ -111,8 +111,8 @@ def main():
 
     print("\nTraining approval:")
     for column in [
-        "manual_domain_approved_for_benign_training",
-        "automated_domain_approved_for_benign_training",
+        "manual_approved_for_benign_training",
+        "approved_for_benign_training",
     ]:
         if column in candidates.columns:
             print(f"\n{column}:")

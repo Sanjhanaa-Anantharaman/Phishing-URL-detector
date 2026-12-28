@@ -61,9 +61,9 @@ def get_group_domain(host, registered_domain):
 
 
 def prepare_phishing():
-    df = pd.read_csv(
-        PROCESSED_DIR / "normalized_phishing.csv"
-    )
+    v1_path = PROCESSED_DIR / "v1_phishing.csv"
+    source_path = v1_path if v1_path.exists() else PROCESSED_DIR / "normalized_phishing.csv"
+    df = pd.read_csv(source_path)
 
     df["group_domain"] = df.apply(
         lambda row: get_group_domain(
@@ -79,7 +79,7 @@ def prepare_phishing():
 
     df.to_csv(output_path, index=False)
 
-    print("\nPHISHING GROUPING")
+    print(f"\nPHISHING GROUPING (source: {source_path.name})")
     print("Total URLs:", len(df))
     print("Unique registered domains:", df["registered_domain"].nunique())
     print("Unique grouping keys:", df["group_domain"].nunique())
@@ -91,19 +91,21 @@ def prepare_phishing():
 
 
 def prepare_benign():
-    df = pd.read_csv(
-        INTERIM_DIR / "sitemap_candidates.csv"
-    )
+    v1_path = PROCESSED_DIR / "v1_benign_provisional.csv"
+    source_path = v1_path if v1_path.exists() else INTERIM_DIR / "sitemap_candidates.csv"
+    df = pd.read_csv(source_path)
 
-    df["host"] = df["url"].apply(
-        lambda url: urlsplit(url).hostname.lower()
-        if isinstance(url, str) and urlsplit(url).hostname
-        else None
-    )
+    if "host" not in df.columns:
+        df["host"] = df["url"].apply(
+            lambda url: urlsplit(url).hostname.lower()
+            if isinstance(url, str) and urlsplit(url).hostname
+            else None
+        )
 
-    df["registered_domain"] = df["host"].apply(
-        get_registered_domain
-    )
+    if "registered_domain" not in df.columns:
+        df["registered_domain"] = df["host"].apply(
+            get_registered_domain
+        )
 
     df["group_domain"] = df.apply(
         lambda row: get_group_domain(
@@ -119,13 +121,13 @@ def prepare_benign():
 
     df.to_csv(output_path, index=False)
 
-    print("\nBENIGN GROUPING")
+    print(f"\nBENIGN GROUPING (source: {source_path.name})")
     print("Total URLs:", len(df))
     print("Unique registered domains:", df["registered_domain"].nunique())
     print("Unique grouping keys:", df["group_domain"].nunique())
 
-    print("\nGroups:")
-    print(df["group_domain"].value_counts().to_string())
+    print("\nTop 20 groups:")
+    print(df["group_domain"].value_counts().head(20).to_string())
 
     print("\nSaved:", output_path)
 

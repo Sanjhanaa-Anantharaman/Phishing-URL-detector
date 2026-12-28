@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
 OUTPUT_FILE = PROCESSED_DIR / "consolidated_evidence_report.csv"
@@ -32,7 +32,7 @@ def load_csv(filename):
     return df
 
 
-def attach_url_evidence(base, filename, prefix, url_column="url"):
+def attach_url_evidence(base, filename, prefix, url_column="url", base_key="url"):
     evidence = load_csv(filename)
 
     if evidence is None:
@@ -42,18 +42,16 @@ def attach_url_evidence(base, filename, prefix, url_column="url"):
         print(f"Skipping {filename}: no {url_column} column")
         return base
 
-    # Standardize the source URL column for joining.
-    if url_column != "url":
-        evidence = evidence.rename(
-            columns={url_column: "url"}
-        )
+    if base_key not in base.columns:
+        print(f"Skipping {filename}: base has no {base_key} column")
+        return base
 
     evidence = evidence.copy()
-    evidence["url"] = evidence["url"].astype("string")
+    join_col = "_url_join_key"
+    evidence[join_col] = evidence[url_column].astype("string").str.strip()
+    evidence = evidence.dropna(subset=[join_col])
 
-    evidence = evidence.dropna(subset=["url"])
-
-    duplicate_count = evidence["url"].duplicated().sum()
+    duplicate_count = evidence[join_col].duplicated().sum()
 
     if duplicate_count:
         print(
@@ -62,22 +60,30 @@ def attach_url_evidence(base, filename, prefix, url_column="url"):
         )
 
     evidence = evidence.drop_duplicates(
-        subset=["url"],
+        subset=[join_col],
         keep="last"
     )
+
+    if url_column == base_key:
+        evidence = evidence.drop(columns=[url_column])
 
     evidence = evidence.rename(columns={
         column: f"{prefix}_{column}"
         for column in evidence.columns
-        if column != "url"
+        if column != join_col
     })
 
-    return base.merge(
+    base = base.copy()
+    base[join_col] = base[base_key].astype("string").str.strip()
+
+    merged = base.merge(
         evidence,
-        on="url",
+        on=join_col,
         how="left",
         validate="one_to_one",
     )
+
+    return merged.drop(columns=[join_col])
 
 
 def attach_domain_evidence(base, filename, prefix):
@@ -176,24 +182,26 @@ def main():
     print("\nAttaching URL-level evidence...")
 
     url_sources = [
-        ("automated_local_review.csv", "local", "url"),
-        ("automated_url_review.csv", "automated_url", "url"),
-        ("automated_page_review.csv", "page", "url"),
-        ("deep_page_inspection.csv", "deep", "url"),
-        ("brand_context_review.csv", "brand", "url"),
+        ("automated_local_review.csv", "local", "url", "url"),
+        ("automated_url_review.csv", "automated_url", "url", "url"),
+        ("automated_page_review.csv", "page", "url", "url"),
+        ("deep_page_inspection.csv", "deep", "url", "url"),
+        ("brand_context_review.csv", "brand", "url", "url"),
         (
             "retry_timeout_results.csv",
             "retry",
             "page_normalized_url",
+            "normalized_url",
         ),
     ]
 
-    for filename, prefix, url_column in url_sources:
+    for filename, prefix, url_column, base_key in url_sources:
         base = attach_url_evidence(
             base,
             filename,
             prefix,
             url_column,
+            base_key,
         )
 
     print("\nAttaching domain-level evidence...")

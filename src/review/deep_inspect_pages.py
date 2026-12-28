@@ -8,7 +8,7 @@ import re
 import pandas as pd
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
 TRIAGE_FILE = PROCESSED_DIR / "url_triage.csv"

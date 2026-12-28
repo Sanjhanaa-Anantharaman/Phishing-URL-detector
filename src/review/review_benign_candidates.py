@@ -2,7 +2,7 @@
 from pathlib import Path
 import pandas as pd
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = Path(__file__).resolve().parents[2]
 
 INTERIM_DIR = ROOT_DIR / "data" / "interim"
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"

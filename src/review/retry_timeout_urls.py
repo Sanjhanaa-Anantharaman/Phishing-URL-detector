@@ -10,17 +10,16 @@ import pandas as pd
 import requests
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 
-INPUT_FILE = PROCESSED_DIR / "automated_local_review.csv"
-OUTPUT_FILE = PROCESSED_DIR / "automated_page_review.csv"
+INPUT_FILE = PROCESSED_DIR / "access_failure_details.csv"
+OUTPUT_FILE = PROCESSED_DIR / "retry_timeout_results.csv"
 
 TIMEOUT = 10
 MAX_REDIRECTS = 5
 MAX_BYTES = 1_000_000
-REQUEST_DELAY = 0.5
-CHECKPOINT_EVERY = 25
+REQUEST_DELAY = 2.0
 
 USER_AGENT = "Mozilla/5.0 (compatible; URLResearchBot/1.0)"
 
@@ -35,8 +34,6 @@ SUSPICIOUS_PAGE_TERMS = [
 
 
 class PageParser(HTMLParser):
-    """Extract basic information from HTML without executing JavaScript."""
-
     def __init__(self):
         super().__init__()
         self.title = ""
@@ -57,6 +54,7 @@ class PageParser(HTMLParser):
 
         if tag == "input":
             self.input_fields += 1
+
             if attrs.get("type", "").lower() == "password":
                 self.password_fields += 1
 
@@ -77,8 +75,6 @@ class PageParser(HTMLParser):
 
 
 def is_public_hostname(hostname):
-    """Reject private, local and non-public IP destinations."""
-
     if not hostname:
         return False
 
@@ -94,9 +90,7 @@ def is_public_hostname(hostname):
             return False
 
         for address in addresses:
-            parsed = ip_address(address)
-
-            if not parsed.is_global:
+            if not ip_address(address).is_global:
                 return False
 
         return True
@@ -115,29 +109,28 @@ def validate_url(url):
         if not parsed.hostname:
             return False
 
-        # Reject URLs containing username/password information.
         if parsed.username is not None or parsed.password is not None:
             return False
 
         return is_public_hostname(parsed.hostname)
 
-    except ValueError:
+    except (ValueError, TypeError):
         return False
 
 
 def inspect_page(session, original_url):
     result = {
-        "page_inspection_status": "not_inspected",
-        "http_status": None,
-        "final_url": "",
-        "redirect_count": 0,
-        "content_type": "",
-        "page_title": "",
-        "form_count": 0,
-        "password_field_count": 0,
-        "input_field_count": 0,
-        "page_keyword_flags": "",
-        "inspection_error": "",
+        "retry_status": "not_inspected",
+        "retry_http_status": None,
+        "retry_final_url": "",
+        "retry_redirect_count": 0,
+        "retry_content_type": "",
+        "retry_page_title": "",
+        "retry_form_count": 0,
+        "retry_password_field_count": 0,
+        "retry_input_field_count": 0,
+        "retry_keyword_flags": "",
+        "retry_error": "",
     }
 
     current_url = original_url
@@ -146,8 +139,8 @@ def inspect_page(session, original_url):
         for redirect_number in range(MAX_REDIRECTS + 1):
 
             if not validate_url(current_url):
-                result["page_inspection_status"] = "blocked_or_unreachable"
-                result["inspection_error"] = (
+                result["retry_status"] = "blocked_or_unreachable"
+                result["retry_error"] = (
                     "Invalid URL, private destination or DNS resolution failed"
                 )
                 return result
@@ -160,38 +153,36 @@ def inspect_page(session, original_url):
                 headers={"User-Agent": USER_AGENT},
             ) as response:
 
-                result["http_status"] = response.status_code
-                result["content_type"] = response.headers.get(
+                result["retry_http_status"] = response.status_code
+                result["retry_content_type"] = response.headers.get(
                     "Content-Type", ""
                 )
-                result["final_url"] = current_url
+                result["retry_final_url"] = current_url
 
                 if response.is_redirect or response.is_permanent_redirect:
                     location = response.headers.get("Location")
 
                     if not location:
-                        result["inspection_error"] = (
+                        result["retry_status"] = "redirect_error"
+                        result["retry_error"] = (
                             "Redirect without a Location header"
                         )
-                        result["page_inspection_status"] = "redirect_error"
                         return result
 
                     if redirect_number == MAX_REDIRECTS:
-                        result["page_inspection_status"] = "too_many_redirects"
+                        result["retry_status"] = "too_many_redirects"
                         return result
 
                     current_url = urljoin(current_url, location)
-                    result["redirect_count"] += 1
+                    result["retry_redirect_count"] += 1
                     continue
 
                 if response.status_code >= 400:
-                    result["page_inspection_status"] = "http_error"
+                    result["retry_status"] = "http_error"
                     return result
 
-                content_type = result["content_type"].lower()
-
-                if "text/html" not in content_type:
-                    result["page_inspection_status"] = "not_html"
+                if "text/html" not in result["retry_content_type"].lower():
+                    result["retry_status"] = "not_html"
                     return result
 
                 chunks = []
@@ -201,14 +192,16 @@ def inspect_page(session, original_url):
                     if not chunk:
                         continue
 
-                    total_bytes += len(chunk)
+                    remaining = MAX_BYTES - total_bytes
 
-                    if total_bytes > MAX_BYTES:
-                        remaining = MAX_BYTES - (total_bytes - len(chunk))
-                        chunks.append(chunk[:remaining])
+                    if remaining <= 0:
                         break
 
-                    chunks.append(chunk)
+                    chunks.append(chunk[:remaining])
+                    total_bytes += min(len(chunk), remaining)
+
+                    if total_bytes >= MAX_BYTES:
+                        break
 
                 html = b"".join(chunks).decode(
                     response.encoding or "utf-8",
@@ -226,93 +219,110 @@ def inspect_page(session, original_url):
             ]
 
             result.update({
-                "page_inspection_status": "inspected",
-                "page_title": parser.title.strip()[:300],
-                "form_count": parser.forms,
-                "password_field_count": parser.password_fields,
-                "input_field_count": parser.input_fields,
-                "page_keyword_flags": "|".join(matched_terms),
+                "retry_status": "inspected",
+                "retry_page_title": parser.title.strip()[:300],
+                "retry_form_count": parser.forms,
+                "retry_password_field_count": parser.password_fields,
+                "retry_input_field_count": parser.input_fields,
+                "retry_keyword_flags": "|".join(matched_terms),
             })
 
             return result
 
     except requests.exceptions.Timeout:
-        result["page_inspection_status"] = "timeout"
-        result["inspection_error"] = "Request timed out"
+        result["retry_status"] = "timeout"
+        result["retry_error"] = "Request timed out again"
 
     except requests.exceptions.SSLError:
-        result["page_inspection_status"] = "ssl_error"
-        result["inspection_error"] = "SSL certificate error"
+        result["retry_status"] = "ssl_error"
+        result["retry_error"] = "SSL certificate error"
 
     except requests.exceptions.RequestException as error:
-        result["page_inspection_status"] = "request_error"
-        result["inspection_error"] = str(error)[:300]
+        result["retry_status"] = "request_error"
+        result["retry_error"] = str(error)[:300]
 
     except Exception as error:
-        result["page_inspection_status"] = "inspection_error"
-        result["inspection_error"] = str(error)[:300]
+        result["retry_status"] = "inspection_error"
+        result["retry_error"] = str(error)[:300]
 
     return result
 
 
 def main():
-    candidates = pd.read_csv(INPUT_FILE)
+    if not INPUT_FILE.exists():
+        raise FileNotFoundError(INPUT_FILE)
 
-    # Resume safely from the previous checkpoint.
-    if OUTPUT_FILE.exists():
-        previous = pd.read_csv(OUTPUT_FILE)
+    df = pd.read_csv(INPUT_FILE)
 
-        completed_urls = set(
-            previous.loc[
-                previous["page_inspection_status"] != "not_inspected",
-                "url"
-            ].dropna()
-        )
+    required_columns = [
+        "registered_domain",
+        "page_normalized_url",
+        "recommended_action",
+    ]
 
-        results = previous.to_dict("records")
-        print("Previously inspected:", len(completed_urls))
+    missing = [c for c in required_columns if c not in df.columns]
 
-    else:
-        completed_urls = set()
-        results = []
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+    candidates = df[
+        df["recommended_action"] == "one_controlled_retry"
+    ].copy()
+
+    candidates = candidates.dropna(
+        subset=["page_normalized_url"]
+    )
+
+    candidates = candidates.drop_duplicates(
+        subset=["page_normalized_url"]
+    )
+
+    print("Timeout URLs selected:", len(candidates))
+
+    if candidates.empty:
+        print("No timeout URLs require a retry.")
+        return
 
     session = requests.Session()
     session.trust_env = False
 
-    for index, row in candidates.iterrows():
-        url = row["url"]
+    results = []
 
-        if url in completed_urls:
-            continue
+    try:
+        for index, (_, row) in enumerate(candidates.iterrows(), start=1):
+            url = row["page_normalized_url"]
 
-        print(f"Inspecting {index + 1}/{len(candidates)}: {url}")
+            print(f"\nRetrying {index}/{len(candidates)}: {url}")
 
-        inspection = inspect_page(session, url)
+            inspection = inspect_page(session, url)
 
-        record = row.to_dict()
-        record.update(inspection)
-        results.append(record)
+            record = row.to_dict()
+            record["retry_attempt"] = 1
+            record.update(inspection)
 
-        completed_urls.add(url)
+            results.append(record)
 
-        if len(results) % CHECKPOINT_EVERY == 0:
+            # Save after each URL so completed retries are not lost.
             pd.DataFrame(results).to_csv(
-                OUTPUT_FILE, index=False
+                OUTPUT_FILE,
+                index=False
             )
-            print("Checkpoint saved.")
 
-        time.sleep(REQUEST_DELAY)
+            print("Result:", inspection["retry_status"])
 
-    pd.DataFrame(results).to_csv(OUTPUT_FILE, index=False)
+            if index < len(candidates):
+                time.sleep(REQUEST_DELAY)
 
-    print("\nInspection finished.")
-    print("Total records:", len(results))
-    print("\nPage inspection statuses:")
-    print(
-        pd.DataFrame(results)[
-            "page_inspection_status"
-        ].value_counts(dropna=False)
-    )
+    finally:
+        session.close()
+
+    results_df = pd.DataFrame(results)
+
+    print("\nRetry completed.")
+    print("Total retry attempts:", len(results_df))
+
+    print("\nRetry statuses:")
+    print(results_df["retry_status"].value_counts(dropna=False))
 
     print("\nSaved:", OUTPUT_FILE)
 

@@ -10,7 +10,7 @@ import requests
 import tldextract
 
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parents[2]
 INTERIM_DIR = ROOT_DIR / "data" / "interim"
 PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 

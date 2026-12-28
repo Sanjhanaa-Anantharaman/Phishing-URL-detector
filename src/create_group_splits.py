@@ -49,26 +49,55 @@ def assign_group_split(df, group_column):
     return result
 
 
-def check_leakage(df, group_column):
-    train_groups = set(
-        df.loc[df["split"] == "train", group_column].dropna()
-    )
+def check_leakage(df, group_column, strategy):
+    train_df = df[df["split"] == "train"]
+    test_df = df[df["split"] == "test"]
 
-    test_groups = set(
-        df.loc[df["split"] == "test", group_column].dropna()
-    )
-
+    train_groups = set(train_df[group_column].dropna())
+    test_groups = set(test_df[group_column].dropna())
     overlap = train_groups & test_groups
 
-    print(f"\nLeakage check for {group_column}:")
-    print("Train groups:", len(train_groups))
-    print("Test groups:", len(test_groups))
-    print("Overlapping groups:", len(overlap))
+    train_classes = sorted(train_df["label"].unique().tolist())
+    test_classes = sorted(test_df["label"].unique().tolist())
+    both_classes_present = (train_classes == [0, 1]) and (test_classes == [0, 1])
 
-    return len(overlap)
+    row = {
+        "strategy": strategy,
+        "group_column": group_column,
+        "test_size_target": TEST_SIZE,
+        "random_state": RANDOM_STATE,
+        "total_urls": len(df),
+        "train_urls": len(train_df),
+        "test_urls": len(test_df),
+        "train_benign_urls": int((train_df["label"] == 0).sum()),
+        "train_phishing_urls": int((train_df["label"] == 1).sum()),
+        "test_benign_urls": int((test_df["label"] == 0).sum()),
+        "test_phishing_urls": int((test_df["label"] == 1).sum()),
+        "train_benign_pct": round(100.0 * (train_df["label"] == 0).mean(), 2),
+        "test_benign_pct": round(100.0 * (test_df["label"] == 0).mean(), 2),
+        "train_groups_total": len(train_groups),
+        "test_groups_total": len(test_groups),
+        "train_benign_groups": int(train_df.loc[train_df["label"] == 0, group_column].nunique()),
+        "train_phishing_groups": int(train_df.loc[train_df["label"] == 1, group_column].nunique()),
+        "test_benign_groups": int(test_df.loc[test_df["label"] == 0, group_column].nunique()),
+        "test_phishing_groups": int(test_df.loc[test_df["label"] == 1, group_column].nunique()),
+        "overlapping_groups": len(overlap),
+        "both_classes_in_train_and_test": both_classes_present,
+        "is_temporally_independent": False,
+        "temporal_note": "GroupShuffleSplit uses a random seed over a single snapshot; NOT a chronological/temporal evaluation.",
+    }
+
+    print(f"\nLeakage check for {group_column} ({strategy}):")
+    print("  Train groups:", len(train_groups), f"(benign={row['train_benign_groups']}, phishing={row['train_phishing_groups']})")
+    print("  Test groups:", len(test_groups), f"(benign={row['test_benign_groups']}, phishing={row['test_phishing_groups']})")
+    print("  Overlapping groups:", len(overlap))
+    print("  Both classes in train and test:", both_classes_present)
+    print("  Temporally independent:", False)
+
+    return row
 
 
-def print_split_summary(df, strategy):
+def print_split_summary(df, group_column, strategy):
     print(f"\n{'=' * 45}")
     print(strategy.upper())
     print("=" * 45)
@@ -82,9 +111,9 @@ def print_split_summary(df, strategy):
         )
     )
 
-    print("\nUnique groups:")
+    print(f"\nUnique groups ({group_column}):")
     print(
-        df.groupby("split")["group_column"].nunique()
+        df.groupby(["split", "label"])[group_column].nunique()
     )
 
 
@@ -121,10 +150,12 @@ def main():
         "strict_group",
     )
 
-    strict_overlap = check_leakage(
+    strict_report = check_leakage(
         strict,
         "strict_group",
+        "strict_registered_domain",
     )
+    print_split_summary(strict, "strict_group", "strict_registered_domain")
 
     strict_path = (
         PROCESSED_DIR / "strict_group_split.csv"
@@ -138,10 +169,12 @@ def main():
         "group_domain",
     )
 
-    hosting_overlap = check_leakage(
+    hosting_report = check_leakage(
         hosting,
         "group_domain",
+        "hosting_aware",
     )
+    print_split_summary(hosting, "group_domain", "hosting_aware")
 
     hosting_path = (
         PROCESSED_DIR / "hosting_aware_group_split.csv"
@@ -149,20 +182,19 @@ def main():
 
     hosting.to_csv(hosting_path, index=False)
 
+    report_path = PROCESSED_DIR / "group_split_leakage_report.csv"
+    pd.DataFrame([strict_report, hosting_report]).to_csv(report_path, index=False)
+
     print("\nSPLIT SUMMARY")
-    print("Total URLs:", len(combined))
-    print("Strict grouping leakage:", strict_overlap)
-    print("Hosting-aware grouping leakage:", hosting_overlap)
-
-    print("\nStrict split counts:")
-    print(pd.crosstab(strict["split"], strict["label"]))
-
-    print("\nHosting-aware split counts:")
-    print(pd.crosstab(hosting["split"], hosting["label"]))
+    print(f"Total URLs: {len(combined)} | Random state: {RANDOM_STATE} | Test size: {TEST_SIZE}")
+    print("Strict grouping leakage:", strict_report["overlapping_groups"])
+    print("Hosting-aware grouping leakage:", hosting_report["overlapping_groups"])
+    print("NOTE: GroupShuffleSplit is NOT a temporal split.")
 
     print("\nSaved:")
     print(strict_path)
     print(hosting_path)
+    print(report_path)
 
 
 if __name__ == "__main__":
