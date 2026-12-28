@@ -11,7 +11,7 @@ import requests
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 TRIAGE_FILE = PROCESSED_DIR / "url_triage.csv"
 OUTPUT_DIR = ROOT_DIR / "data" / "interim" / "page_html"

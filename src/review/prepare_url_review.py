@@ -4,7 +4,7 @@ import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 INTERIM_DIR = ROOT_DIR / "data" / "interim"
 
 # Load collected URLs and domain review decisions.

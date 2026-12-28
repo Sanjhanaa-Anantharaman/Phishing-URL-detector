@@ -6,7 +6,7 @@ import pandas as pd
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 DOMAIN_FILE = PROCESSED_DIR / "domain_evidence_summary.csv"
 CONSOLIDATED_FILE = PROCESSED_DIR / "consolidated_evidence_report.csv"

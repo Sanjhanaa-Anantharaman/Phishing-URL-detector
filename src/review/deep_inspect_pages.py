@@ -9,7 +9,7 @@ import pandas as pd
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 TRIAGE_FILE = PROCESSED_DIR / "url_triage.csv"
 SNAPSHOT_INDEX_FILE = PROCESSED_DIR / "page_html_snapshot_index.csv"

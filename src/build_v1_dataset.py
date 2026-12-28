@@ -82,7 +82,7 @@ def build_benign_provisional(phishing_domains: set[str]) -> tuple[pd.DataFrame, 
     }))
 
     # 2. Expanded reviewed dataset (excluding quarantined, pending HTTP 500, and flagged uncertain sites)
-    cats = pd.read_csv(PROCESSED_DIR / "benign_candidate_categories.csv", low_memory=False)
+    cats = pd.read_csv(PROCESSED_DIR / "review" / "benign_candidate_categories.csv", low_memory=False)
     exp_meta = pd.read_csv(INTERIM_DIR / "sitemap_candidates_expanded.csv", usecols=["url", "collection_date"], low_memory=False).drop_duplicates(subset=["url"])
     cats = cats.merge(exp_meta, on="url", how="left")
     keep_mask = (

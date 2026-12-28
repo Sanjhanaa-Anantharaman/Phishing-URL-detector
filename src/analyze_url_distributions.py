@@ -177,7 +177,7 @@ def main():
     benign_orig["path_length"] = benign_orig["url"].apply(calculate_path_length)
 
     # Provisional reviewed benign candidates (3 reviewed domains, excluding HTTP 500 URL)
-    cer = pd.read_csv(PROCESSED_DIR / "consolidated_evidence_report.csv", low_memory=False)
+    cer = pd.read_csv(PROCESSED_DIR / "review" / "consolidated_evidence_report.csv", low_memory=False)
     provisional_rev = cer[
         (cer["automated_domain_automated_domain_status"] == "provisional_candidate")
         & (cer["retry_retry_status"].fillna("") != "http_error")

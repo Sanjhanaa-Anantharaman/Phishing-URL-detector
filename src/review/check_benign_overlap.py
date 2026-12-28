@@ -4,13 +4,13 @@ from pathlib import Path
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 INTERIM_DIR = ROOT_DIR / "data" / "interim"
 
 
 def main():
     phishing = pd.read_csv(
-        PROCESSED_DIR / "normalized_phishing.csv"
+        ROOT_DIR / "data" / "processed" / "normalized_phishing.csv"
     )
 
     benign = pd.read_csv(

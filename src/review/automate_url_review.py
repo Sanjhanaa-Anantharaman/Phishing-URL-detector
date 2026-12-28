@@ -9,10 +9,10 @@ import tldextract
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 CANDIDATE_FILE = PROCESSED_DIR / "benign_url_review.csv"
-PHISHING_FILE = PROCESSED_DIR / "normalized_phishing.csv"
+PHISHING_FILE = ROOT_DIR / "data" / "processed" / "normalized_phishing.csv"
 OUTPUT_FILE = PROCESSED_DIR / "automated_local_review.csv"
 
 # Prevent tldextract from downloading a suffix list.

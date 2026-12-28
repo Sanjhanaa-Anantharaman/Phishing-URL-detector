@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 INPUT_FILE = PROCESSED_DIR / "retry_timeout_results.csv"
 OUTPUT_FILE = PROCESSED_DIR / "retry_domain_summary.csv"

@@ -11,7 +11,7 @@ import requests
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 INPUT_FILE = PROCESSED_DIR / "access_failure_details.csv"
 OUTPUT_FILE = PROCESSED_DIR / "retry_timeout_results.csv"

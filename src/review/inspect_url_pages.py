@@ -11,7 +11,7 @@ import requests
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 INPUT_FILE = PROCESSED_DIR / "automated_local_review.csv"
 OUTPUT_FILE = PROCESSED_DIR / "automated_page_review.csv"

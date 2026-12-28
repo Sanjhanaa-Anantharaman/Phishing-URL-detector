@@ -4,7 +4,7 @@ import pandas as pd
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 INPUT_FILE = PROCESSED_DIR / "deep_page_inspection.csv"
 OUTPUT_FILE = PROCESSED_DIR / "brand_context_review.csv"

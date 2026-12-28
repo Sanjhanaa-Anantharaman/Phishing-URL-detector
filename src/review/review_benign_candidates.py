@@ -5,7 +5,7 @@ import pandas as pd
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
 INTERIM_DIR = ROOT_DIR / "data" / "interim"
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = ROOT_DIR / "data" / "processed" / "review"
 
 tranco = pd.read_csv(INTERIM_DIR / "tranco_formatted.csv")
 
