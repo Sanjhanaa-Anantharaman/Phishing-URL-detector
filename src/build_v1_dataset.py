@@ -1,4 +1,4 @@
-"""Assemble the consolidated Day 2 dataset (v1) with strict deduplication and overlap checks.
+"""Assemble the consolidated v1 dataset with strict deduplication and overlap checks.
 
 Phishing side:
   - data/processed/phishing_snapshot_history.csv
@@ -229,7 +229,7 @@ def main():
     ])
     summary.to_csv(PROCESSED_DIR / "v1_dataset_summary.csv", index=False)
 
-    print("V1 DAY 2 DATASET SUMMARY")
+    print("V1 DATASET SUMMARY")
     print(summary.to_string(index=False))
     print("\nBenign by review_tier:")
     print(benign["review_tier"].value_counts().to_string())

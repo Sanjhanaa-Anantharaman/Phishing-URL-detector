@@ -132,7 +132,7 @@ uv run python src/review/create_domain_evidence_summary.py
 uv run python src/review/prioritize_domain_review.py
 uv run python src/review/create_provisional_candidate_review.py
 
-# 4. Build final deduplicated Day 2 v1 dataset
+# 4. Build final deduplicated v1 dataset
 uv run python src/build_v1_dataset.py
 ```
 
@@ -147,5 +147,5 @@ uv run python src/build_v1_dataset.py
 - Keep raw, interim, and processed data out of git history (`.gitignore`).
 
 For deeper leakage, grouping, and temporal details, see:
-- [day2_leakage_and_dataset_report.md](day2_leakage_and_dataset_report.md)
+- [dataset_leakage_report.md](dataset_leakage_report.md)
 - [temporal_data_limitations.md](temporal_data_limitations.md)
