@@ -2,7 +2,7 @@
 
 A URL-based phishing detection project focused on leakage-free dataset engineering, domain-grouped evaluation, and privacy-first design.
 
-> **Current status:** Data pipeline, leakage-safe group splits, lexical feature extractor, and baseline modeling (char n-gram TF-IDF + Logistic Regression and lexical HistGradientBoosting) are complete. Calibration, error analysis, scoring API, and browser extension are upcoming.
+> **Current status:** Data pipeline, leakage-safe group splits, lexical feature extractor, baseline benchmarks, and FastAPI scoring API (with validation, TTL cache, per-install API keys, rate limiting, domain-only stats, and 21 passing tests) are complete. Browser extension integration is next.
 
 ## Repository Structure
 
@@ -17,8 +17,9 @@ phishing-url-detector/
 │   ├── dataset_leakage_report.md
 │   ├── baseline_modeling.md
 │   ├── baseline_pr_curves.svg
+│   ├── scoring_api.md
 │   └── url_path_distribution.svg
-├── src/                                  # Core data & modeling pipeline
+├── src/                                  # Core data, modeling & API pipeline
 │   ├── collect_data.py                   # Download daily PhishTank & OpenPhish snapshots
 │   ├── format_data.py                    # Format raw feeds into interim CSVs
 │   ├── prepare_dataset.py                # Normalize, extract domains, deduplicate phishing URLs
@@ -29,9 +30,15 @@ phishing-url-detector/
 │   ├── analyze_url_distributions.py      # Path-length comparison CSV + SVG plot
 │   ├── add_grouping_keys.py              # Strict & hosting-aware grouping keys
 │   ├── create_group_splits.py            # Reproducible GroupShuffleSplit + leakage report
-│   ├── lexical_features.py               # Zero-network lexical & entropy URL features
+│   ├── lexical_features.py               # Shared zero-network lexical features & reasons
 │   ├── train_baselines.py                # TF-IDF+LogReg & HGB baseline benchmarks
+│   ├── train_scoring_model.py            # Serialize scoring model bundle & metadata
+│   ├── api.py                            # FastAPI scoring API (/health, /register, /score, /stats)
+│   ├── benchmark_api.py                  # Cold/warm p95 latency benchmark
 │   └── review/                           # Benign inspection, triage & evidence scripts
+├── models/                               # Model metadata (joblib artifact gitignored)
+├── tests/
+│   └── test_scoring_api.py               # Scoring API & privacy pytest suite
 ├── scripts/
 │   └── archive/                          # One-off / superseded helper scripts
 ├── tests/
@@ -73,6 +80,12 @@ uv run python src/create_group_splits.py
 
 # 4. Run baseline modeling and leakage-inflation comparison
 uv run python src/train_baselines.py
+
+# 5. Train scoring bundle, run tests, benchmark latency, and serve API
+uv run python src/train_scoring_model.py
+uv run pytest -v
+uv run python src/benchmark_api.py
+uv run uvicorn --app-dir src api:app --host 127.0.0.1 --port 8000
 ```
 
 ## Verified Dataset Summary
@@ -86,7 +99,7 @@ uv run python src/train_baselines.py
 | Strict registered-domain split overlap (`seed=42`) | `0` groups (`53` benign / `964` phishing test groups) |
 | Hosting-aware split overlap (`seed=42`) | `0` groups (`53` benign / `1,850` phishing test groups) |
 
-See [docs/dataset_leakage_report.md](docs/dataset_leakage_report.md), [docs/temporal_data_limitations.md](docs/temporal_data_limitations.md), and [docs/baseline_modeling.md](docs/baseline_modeling.md) for full methodology, results, and limitations.
+See [docs/dataset_leakage_report.md](docs/dataset_leakage_report.md), [docs/temporal_data_limitations.md](docs/temporal_data_limitations.md), [docs/baseline_modeling.md](docs/baseline_modeling.md), and [docs/scoring_api.md](docs/scoring_api.md) for full methodology, results, and limitations.
 
 ## Key Limitations
 

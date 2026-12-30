@@ -13,7 +13,9 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Datasets (generated locally; large raw/interim/processed files)
+# Datasets & local runtime state (generated locally; never commit)
 data/raw/
 data/interim/
 data/processed/
+data/*.db
+models/*.joblib

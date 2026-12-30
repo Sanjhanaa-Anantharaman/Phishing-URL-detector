@@ -256,3 +256,103 @@ def extract_feature_matrix(urls) -> pd.DataFrame:
     """Vectorized wrapper returning a DataFrame with columns in FEATURE_COLUMNS order."""
     rows = [extract_url_features(u) for u in urls]
     return pd.DataFrame(rows, columns=FEATURE_COLUMNS)
+
+
+def extract_domain_for_stats(url: str) -> str:
+    """Return only the registered domain (or IP address) for privacy-safe aggregate stats."""
+    s = "" if pd.isna(url) else str(url).strip()
+    try:
+        host = (urlsplit(s).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return "invalid"
+    if not host:
+        return "unknown"
+    try:
+        ip_address(host)
+        return f"ip:{host}"
+    except ValueError:
+        pass
+    ext = _EXTRACTOR(host)
+    return ext.top_domain_under_public_suffix.lower() if ext.top_domain_under_public_suffix else host
+
+
+_SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+
+
+def extract_top_reasons(url: str, features: dict[str, float] | None = None, max_reasons: int = 5) -> list[dict[str, str]]:
+    """Return top human-readable lexical indicators explaining a URL's risk signals."""
+    s = "" if pd.isna(url) else str(url).strip()
+    if features is None:
+        features = extract_url_features(s)
+
+    try:
+        parsed = urlsplit(s)
+    except ValueError:
+        return []
+
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower().rstrip(".")
+    path = parsed.path or "/"
+    query = parsed.query or ""
+    decoded_path = unquote(path).lower()
+    decoded_query = unquote(query).lower()
+
+    if features["is_ip_host"]:
+        subdomain = ""
+        reg_domain = ""
+        tld = ""
+    else:
+        ext = _EXTRACTOR(host)
+        subdomain = ext.subdomain.lower() if ext.subdomain else ""
+        reg_domain = ext.top_domain_under_public_suffix.lower() if ext.top_domain_under_public_suffix else ""
+        tld = ext.suffix.lower().split(".")[-1] if ext.suffix else ""
+
+    reasons: list[dict[str, str]] = []
+
+    if features["is_ip_host"]:
+        reasons.append({"code": "ip_host", "severity": "high", "message": "Uses a raw IP address instead of a domain name."})
+    if features["has_at_symbol"] or features["has_userinfo"]:
+        reasons.append({"code": "userinfo_at", "severity": "high", "message": "Contains '@' / userinfo syntax that can mask the real destination host."})
+    if features["has_punycode"]:
+        reasons.append({"code": "punycode", "severity": "high", "message": "Uses Punycode (xn--), which can spoof lookalike domains."})
+
+    brand_sub = [b for b in BRAND_TOKENS if b in subdomain]
+    brand_path = [b for b in BRAND_TOKENS if b in decoded_path or b in decoded_query]
+    if brand_sub and not features["brand_in_reg_domain"]:
+        reasons.append({"code": "brand_in_subdomain", "severity": "high", "message": f"Mentions brand token(s) ({', '.join(brand_sub[:3])}) in a subdomain rather than the registered domain."})
+    if brand_path and not features["brand_in_reg_domain"]:
+        reasons.append({"code": "brand_in_path", "severity": "medium", "message": f"Mentions brand token(s) ({', '.join(brand_path[:3])}) in the path/query of an unrelated domain."})
+
+    if features["is_url_shortener"]:
+        reasons.append({"code": "url_shortener", "severity": "medium", "message": f"Uses a URL shortener ({reg_domain}) that hides the final destination."})
+    if features["is_multi_tenant_host"]:
+        reasons.append({"code": "multi_tenant_host", "severity": "medium", "message": f"Hosted on a multi-tenant platform ({reg_domain}) frequently abused for phishing."})
+    if features["has_non_default_port"]:
+        reasons.append({"code": "non_default_port", "severity": "medium", "message": "Uses a non-standard network port."})
+    if features["has_double_slash_path"]:
+        reasons.append({"code": "double_slash_path", "severity": "medium", "message": "Contains '//' inside the URL path (possible redirect trick)."})
+
+    kw_host = [kw for kw in SUSPICIOUS_KEYWORDS if kw in host]
+    kw_path = [kw for kw in SUSPICIOUS_KEYWORDS if kw in decoded_path or kw in decoded_query]
+    if kw_host:
+        reasons.append({"code": "keyword_in_host", "severity": "medium", "message": f"Hostname contains sensitive term(s): {', '.join(kw_host[:3])}."})
+    elif kw_path:
+        reasons.append({"code": "keyword_in_path", "severity": "low", "message": f"Path/query contains account/action term(s): {', '.join(kw_path[:3])}."})
+
+    if features["subdomain_count"] >= 3:
+        reasons.append({"code": "deep_subdomain", "severity": "medium", "message": f"Has {int(features['subdomain_count'])} subdomain levels, which can obscure the real domain."})
+    if features["has_hex_or_long_token"]:
+        reasons.append({"code": "long_random_token", "severity": "low", "message": "Contains a long hex or random-looking token in the path/query."})
+    if features["host_entropy"] >= 3.8 and not features["is_ip_host"]:
+        reasons.append({"code": "high_host_entropy", "severity": "low", "message": f"High hostname randomness (entropy {features['host_entropy']:.2f} bits/char)."})
+    if features["digit_ratio_host"] >= 0.25:
+        reasons.append({"code": "high_host_digits", "severity": "low", "message": f"High proportion of digits in hostname ({features['digit_ratio_host']:.0%})."})
+    if features["is_suspicious_tld"]:
+        reasons.append({"code": "suspicious_tld", "severity": "low", "message": f"Uses a frequently abused top-level domain (.{tld})."})
+    if scheme == "http":
+        reasons.append({"code": "http_only", "severity": "low", "message": "Uses unencrypted HTTP instead of HTTPS."})
+    if features["url_length"] >= 100:
+        reasons.append({"code": "long_url", "severity": "low", "message": f"Unusually long URL ({int(features['url_length'])} characters)."})
+
+    reasons.sort(key=lambda r: _SEVERITY_ORDER.get(r["severity"], 99))
+    return reasons[:max_reasons]

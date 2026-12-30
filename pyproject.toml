@@ -3,8 +3,17 @@ name = "phishing-url-detector"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi>=0.170.7",
+    "joblib>=1.6.0",
     "pandas>=3.1.2",
     "requests>=2.34.2",
     "scikit-learn>=1.10.0",
     "tldextract>=5.4.0",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
 ]
