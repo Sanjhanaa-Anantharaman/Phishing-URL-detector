@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Checking destination</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body class="interstitial">
+    <main class="card" aria-live="polite">
+      <div class="shield" aria-hidden="true">!</div>
+      <p class="eyebrow">PHISHING URL DETECTOR</p>
+      <h1 id="title">Checking this destination</h1>
+      <p id="message">The destination is being checked before it opens.</p>
+      <section id="score" class="score" hidden></section>
+      <div id="actions" class="actions" hidden>
+        <button id="continue" class="button button-danger" type="button">Continue anyway</button>
+        <button id="back" class="button button-secondary" type="button">Go back</button>
+      </div>
+    </main>
+    <script src="interstitial.js"></script>
+  </body>
+</html>

@@ -2,7 +2,7 @@
 
 A URL-based phishing detection project focused on leakage-free dataset engineering, domain-grouped evaluation, and privacy-first design.
 
-> **Current status:** Data pipeline, leakage-safe group splits, lexical feature extractor, baseline benchmarks, and FastAPI scoring API (with validation, TTL cache, per-install API keys, rate limiting, domain-only stats, and 21 passing tests) are complete. Browser extension integration is next.
+> **Current status:** Data pipeline, leakage-safe group splits, lexical feature extractor, baseline benchmarks, FastAPI scoring API (with validation, TTL cache, per-install API keys, rate limiting, domain-only stats, and 21 passing tests), and an opt-in Manifest V3 Chrome extension are implemented.
 
 ## Repository Structure
 
@@ -40,6 +40,7 @@ phishing-url-detector/
 │   ├── model_diagnostics.py              # Error analysis, calibration, threshold & www. checks
 │   └── review/                           # Benign inspection, triage & evidence scripts
 ├── models/                               # Model metadata (joblib artifact gitignored)
+├── extension/                            # Opt-in Chrome Manifest V3 navigation checker
 ├── tests/
 │   └── test_scoring_api.py               # Scoring API & privacy pytest suite
 ├── scripts/
@@ -103,6 +104,15 @@ uv run uvicorn --app-dir src api:app --host 127.0.0.1 --port 8000
 | Hosting-aware split overlap (`seed=42`) | `0` groups (`53` benign / `1,850` phishing test groups) |
 
 See [docs/dataset_leakage_report.md](docs/dataset_leakage_report.md), [docs/temporal_data_limitations.md](docs/temporal_data_limitations.md), [docs/baseline_modeling.md](docs/baseline_modeling.md), and [docs/scoring_api.md](docs/scoring_api.md) for full methodology, results, and limitations.
+
+## Chrome Extension
+
+The opt-in Manifest V3 extension redirects HTTP(S) main-frame navigations to a
+local interstitial, checks the destination with the scoring API, and holds
+high-risk pages behind a warning. Enabling it requests broad HTTP(S) site
+access; disabling it removes interception rules and releases that access.
+Follow [extension/README.md](extension/README.md) to load it unpacked and verify
+the known high-risk test URL in a fresh Chrome profile.
 
 ## Key Limitations
 

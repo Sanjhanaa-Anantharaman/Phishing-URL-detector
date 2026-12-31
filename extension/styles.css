@@ -1,0 +1,182 @@
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172033;
+  background: #f3f5f9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.popup {
+  width: 360px;
+  padding: 18px;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: 19px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toggle-row small,
+.hint {
+  display: block;
+  margin-top: 4px;
+  color: #596579;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #2357c6;
+}
+
+.status {
+  min-height: 18px;
+  margin: 10px 0;
+  color: #245c35;
+  font-size: 12px;
+}
+
+.status.error {
+  color: #a32121;
+}
+
+.current-score {
+  margin: 12px 0 18px;
+  padding: 12px;
+  border: 1px solid #dce2ed;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.current-score p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+textarea {
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: 1px solid #b9c3d3;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.button-secondary {
+  color: #1d3768;
+  background: #e5ebf6;
+}
+
+.privacy {
+  margin: 16px 0 0;
+  color: #596579;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.interstitial {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px;
+  place-items: center;
+}
+
+.card {
+  width: min(100%, 560px);
+  padding: 32px;
+  border: 1px solid #e1e5ed;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgb(22 34 58 / 10%);
+}
+
+.shield {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #fff;
+  background: #b3261e;
+  font-size: 28px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.eyebrow {
+  margin: 20px 0 8px;
+  color: #596579;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.card h1 {
+  margin-bottom: 10px;
+  font-size: 26px;
+}
+
+.card > p:not(.eyebrow) {
+  color: #475268;
+  line-height: 1.55;
+}
+
+.score {
+  margin: 18px 0;
+  padding: 12px;
+  border-radius: 6px;
+  background: #fff1ef;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.button-danger {
+  color: #fff;
+  background: #a32121;
+}
