@@ -17,6 +17,8 @@ phishing-url-detector/
 │   ├── dataset_leakage_report.md
 │   ├── baseline_modeling.md
 │   ├── baseline_pr_curves.svg
+│   ├── calibration_curve.svg
+│   ├── model_diagnostics.md
 │   ├── scoring_api.md
 │   └── url_path_distribution.svg
 ├── src/                                  # Core data, modeling & API pipeline
@@ -35,6 +37,7 @@ phishing-url-detector/
 │   ├── train_scoring_model.py            # Serialize scoring model bundle & metadata
 │   ├── api.py                            # FastAPI scoring API (/health, /register, /score, /stats)
 │   ├── benchmark_api.py                  # Cold/warm p95 latency benchmark
+│   ├── model_diagnostics.py              # Error analysis, calibration, threshold & www. checks
 │   └── review/                           # Benign inspection, triage & evidence scripts
 ├── models/                               # Model metadata (joblib artifact gitignored)
 ├── tests/
