@@ -12,6 +12,9 @@ The FastAPI Scoring API serves the trained lexical model (`hgb_lexical_no_path_l
 | `POST /register` | None (IP rate-limited) | Issues a fresh per-install API key (`pud_...`). Returned **once**; only its SHA-256 hash is stored. |
 | `POST /score` | `X-API-Key` | Validates URL, checks TTL cache, runs lexical feature extraction + model, returns `score`, `label`, `domain`, `top_reasons`, `cached`, `latency_ms`, and `model_version`. |
 | `GET /stats` | `X-API-Key` | Returns aggregate counts, label breakdown, average score, top domains by count, and cache hit rate. |
+| `GET /dashboard/stats` | Loopback only | Returns 30-day scan counts, high-risk domains, score buckets, and label counts for the local dashboard. |
+| `GET /dashboard/evaluation` | Loopback only | Serves strict-group offline metrics from `models/model_metadata.json`. |
+| `GET /dashboard/` | Loopback only for data | Local dashboard UI; static assets with stats restricted to localhost. |
 
 ---
 
@@ -80,4 +83,16 @@ uv run pytest -v
 uv run python src/benchmark_api.py
 ```
 
-All **21** tests in [test_scoring_api.py](../tests/test_scoring_api.py) pass, covering auth, invalid URL rejection (`14` bad URL cases), score/label/reason shape, TTL cache hit & expiration, rate limiting (`429` + `Retry-After`), SQLite privacy verification, and cold/warm p95 latency budgets.
+The tests cover auth, invalid URL rejection (`14` bad URL cases), score and
+label shape, cache behavior, rate limiting, SQLite privacy, dashboard
+aggregation/access controls, and snapshot collection safety. The latency
+budget test is host-load-sensitive; interpret failures alongside the measured
+latencies rather than treating one noisy run as a model regression.
+
+## 6. Local Dashboard
+
+Run the API bound to loopback, then open `http://127.0.0.1:8000/dashboard/`.
+The scan page refreshes its aggregates every 30 seconds; the evaluation page
+reads the saved model metadata. Dashboard endpoints reject non-loopback clients
+and cross-origin requests. Do not bind this local dashboard to a public
+interface.

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Offline Evaluation · Phishing URL Detector</title>
+    <link rel="stylesheet" href="/dashboard/dashboard.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">PHISHING URL DETECTOR</p>
+          <h1>Offline evaluation</h1>
+          <p id="model-details" class="lede">Loading model report…</p>
+        </div>
+        <a class="button button-muted" href="/dashboard/">Back to dashboard</a>
+      </header>
+
+      <p id="status" class="status" role="status" aria-live="polite">Loading evaluation metadata…</p>
+      <section class="panel">
+        <h2>Strict group-split test metrics</h2>
+        <p class="panel-hint">The test split is grouped by domain to reduce leakage between training and evaluation.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Metric</th><th>Value</th><th>What it indicates</th></tr></thead>
+            <tbody id="metrics"></tbody>
+          </table>
+        </div>
+      </section>
+      <aside class="notice">
+        <h2>Limitations</h2>
+        <p id="label-caveat"></p>
+        <p>Offline scores do not guarantee safety. Results are not a substitute for reputation, redirect, or page-content analysis. Review the repository’s model diagnostics for false-positive and false-negative analysis.</p>
+      </aside>
+    </main>
+    <script src="/dashboard/evaluation.js"></script>
+  </body>
+</html>

@@ -13,11 +13,13 @@ Features:
 
 from collections import OrderedDict, deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 import hashlib
+import json
 import os
 import secrets
 import sqlite3
@@ -25,6 +27,7 @@ import threading
 import time
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, status
+from fastapi.staticfiles import StaticFiles
 import joblib
 import numpy as np
 from pydantic import BaseModel, Field, field_validator
@@ -311,9 +314,110 @@ class StatsAndKeyStore:
             ],
         }
 
+    def get_dashboard_stats(self, days: int = 30) -> dict:
+        today = datetime.now(timezone.utc).date()
+        first_day = today - timedelta(days=days - 1)
+        end_day = today + timedelta(days=1)
+        with self._lock:
+            total, avg_score = self._conn.execute(
+                "SELECT COUNT(*), COALESCE(AVG(score), 0.0) FROM score_stats"
+            ).fetchone()
+            label_rows = self._conn.execute(
+                "SELECT label, COUNT(*) FROM score_stats GROUP BY label"
+            ).fetchall()
+            daily_rows = self._conn.execute(
+                """
+                SELECT date(recorded_at), COUNT(*)
+                FROM score_stats
+                WHERE recorded_at >= ? AND recorded_at < ?
+                GROUP BY date(recorded_at)
+                ORDER BY date(recorded_at)
+                """,
+                (first_day.isoformat(), end_day.isoformat()),
+            ).fetchall()
+            flagged_rows = self._conn.execute(
+                """
+                SELECT domain, COUNT(*) AS cnt, ROUND(AVG(score), 4) AS avg_score
+                FROM score_stats
+                WHERE label = 'high'
+                GROUP BY domain
+                ORDER BY cnt DESC, domain ASC
+                LIMIT 10
+                """
+            ).fetchall()
+            distribution_rows = self._conn.execute(
+                """
+                SELECT MIN(CAST(score * 10 AS INTEGER), 9) AS bucket, COUNT(*)
+                FROM score_stats
+                GROUP BY bucket
+                ORDER BY bucket
+                """
+            ).fetchall()
+
+        label_counts = {"low": 0, "medium": 0, "high": 0}
+        label_counts.update({label: int(count) for label, count in label_rows})
+        daily_counts = dict(daily_rows)
+        score_distribution = dict(distribution_rows)
+        return {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "total_scanned": int(total),
+            "avg_score": round(float(avg_score), 4),
+            "label_counts": label_counts,
+            "daily_scan_counts": [
+                {
+                    "date": (first_day + timedelta(days=offset)).isoformat(),
+                    "count": int(daily_counts.get((first_day + timedelta(days=offset)).isoformat(), 0)),
+                }
+                for offset in range(days)
+            ],
+            "top_flagged_domains": [
+                {"domain": domain, "count": int(count), "avg_score": float(score)}
+                for domain, count, score in flagged_rows
+            ],
+            "score_distribution": [
+                {
+                    "range": f"{bucket / 10:.1f}-{(bucket + 1) / 10:.1f}",
+                    "count": int(score_distribution.get(bucket, 0)),
+                }
+                for bucket in range(10)
+            ],
+        }
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+
+def require_local_dashboard(request: Request) -> None:
+    try:
+        client_ip = ip_address(request.client.host) if request.client else None
+    except ValueError:
+        client_ip = None
+    if not client_ip or not client_ip.is_loopback:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Dashboard data is available only from this machine.",
+        )
+
+    local_hosts = {"127.0.0.1", "localhost", "::1"}
+    if request.url.hostname not in local_hosts:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Use localhost or 127.0.0.1 to open the dashboard.",
+        )
+
+    origin = request.headers.get("origin")
+    if origin:
+        origin_url = urlsplit(origin)
+        if (
+            origin_url.scheme != "http"
+            or origin_url.hostname not in local_hosts
+            or origin_url.netloc != request.url.netloc
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cross-origin dashboard requests are not allowed.",
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -497,6 +601,45 @@ def create_app(
             cache_hit_rate=hit_rate,
             cache_size=cache.size(),
         )
+
+    @app.get("/dashboard/stats")
+    def dashboard_stats(request: Request):
+        require_local_dashboard(request)
+        return state["store"].get_dashboard_stats(days=30)
+
+    @app.get("/dashboard/evaluation")
+    def dashboard_evaluation(request: Request):
+        require_local_dashboard(request)
+        metadata_path = ROOT_DIR / "models" / "model_metadata.json"
+        if not metadata_path.exists():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Offline evaluation metadata is unavailable.",
+            )
+        with metadata_path.open(encoding="utf-8") as metadata_file:
+            metadata = json.load(metadata_file)
+        metrics = metadata.get("metrics_strict_group")
+        if not isinstance(metrics, dict):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Offline evaluation metrics are unavailable.",
+            )
+        return {
+            "model_name": metadata["model_name"],
+            "model_version": metadata["model_version"],
+            "trained_at_utc": metadata["trained_at_utc"],
+            "train_rows": metadata["train_rows"],
+            "test_rows": metadata["test_rows"],
+            "feature_count": metadata["feature_count"],
+            "metrics": metrics,
+            "label_caveat": metadata["label_caveat"],
+        }
+
+    app.mount(
+        "/dashboard",
+        StaticFiles(directory=ROOT_DIR / "dashboard", html=True),
+        name="dashboard-ui",
+    )
 
     app.state.detector = state
     return app

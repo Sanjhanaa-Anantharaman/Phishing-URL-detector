@@ -26,6 +26,8 @@ and their subdomains bypass checks.
    `http://paypal.verify-account.tk/login?id=123456`. With the API running, the
    page should remain on the high-risk warning interstitial. Use **Continue
    anyway** only for testing.
+6. Open `http://127.0.0.1:8000/dashboard/` to see live scan aggregates from the
+   API database. The dashboard refreshes automatically every 30 seconds.
 
 The known test URL scores about `1.00` with the checked-in model bundle and
 the configured `0.85` high-risk threshold. The API receives the complete URL

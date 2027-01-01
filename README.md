@@ -41,8 +41,10 @@ phishing-url-detector/
 │   └── review/                           # Benign inspection, triage & evidence scripts
 ├── models/                               # Model metadata (joblib artifact gitignored)
 ├── extension/                            # Opt-in Chrome Manifest V3 navigation checker
+├── dashboard/                            # Local live scan dashboard and offline report
 ├── tests/
-│   └── test_scoring_api.py               # Scoring API & privacy pytest suite
+│   ├── test_scoring_api.py               # Scoring API & privacy pytest suite
+│   └── test_collect_data.py              # Snapshot collection safety tests
 ├── scripts/
 │   └── archive/                          # One-off / superseded helper scripts
 ├── tests/
@@ -113,6 +115,14 @@ high-risk pages behind a warning. Enabling it requests broad HTTP(S) site
 access; disabling it removes interception rules and releases that access.
 Follow [extension/README.md](extension/README.md) to load it unpacked and verify
 the known high-risk test URL in a fresh Chrome profile.
+
+## Local Dashboard
+
+The API serves a local dashboard at `http://127.0.0.1:8000/dashboard/` with live
+scan counts, high-risk domains, score distribution, and an offline evaluation
+report. Its aggregate endpoints are restricted to loopback requests. Keep the
+API bound to `127.0.0.1` for local use; the dashboard is not an authenticated
+public reporting interface.
 
 ## Key Limitations
 

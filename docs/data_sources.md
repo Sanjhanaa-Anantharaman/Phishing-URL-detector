@@ -8,12 +8,13 @@ This document records **where** the project's datasets come from, **exactly how*
 
 | Source | Endpoint / Website | Raw File Path | Format | Role | Verified Counts |
 | --- | --- | --- | --- | --- | --- |
-| **PhishTank** | `https://data.phishtank.com/data/online-valid.csv.gz` | `data/raw/phishtank/online-valid_YYYY-MM-DD.csv.gz` | Gzipped CSV | Verified online phishing URLs (`label = 1`) | `40,831` raw -> `40,678` unique normalized (`2026-12-23`; `2026-12-24` file was SHA-256 identical) |
-| **OpenPhish (Community)** | `https://openphish.com/feed.txt` | `data/raw/openphish/feed_YYYY-MM-DD.txt` | Plain text (1 URL/line) | Active phishing URLs (`label = 1`) | `300` (`2026-12-23`) + `300` (`2026-12-24`, `0` overlap) = `600` unique normalized |
+| **PhishTank** | `https://data.dev.phishtank.com/data/online-valid.csv.gz` | `data/raw/phishtank/online-valid_YYYY-MM-DD.csv.gz` | Gzipped CSV | Verified online phishing URLs (`label = 1`) | Latest valid snapshot: `39,677` (`2026-12-31`); `2027-01-01` endpoint returned a header-only feed and was rejected |
+| **OpenPhish (Community)** | `https://openphish.com/feed.txt` | `data/raw/openphish/feed_YYYY-MM-DD.txt` | Plain text (1 URL/line) | Active phishing URLs (`label = 1`) | `4` dated snapshots through `2027-01-01`, `300` unique normalized URLs per snapshot |
 | **Tranco** | `https://tranco-list.eu/` | `data/raw/tranco/tranco.csv` | Headerless CSV (`rank,domain`) | Starting list of popular **domains** for benign URL discovery | `1,000,000` ranked domains (`816` overlap with phishing registered domains) |
 
 > **Important source limitations:**
 > - **PhishTank** `submission_time` (`2013-05-28` to `2026-12-22`) is submission time, **not** true first-seen time, and the rolling `online-valid` feed has survivorship bias.
+> - **PhishTank downloads** use the documented descriptive User-Agent. Without an application key, the provider limits automated downloads; register a key before scheduling frequent collection. A valid snapshot must contain URL records, not only a CSV header.
 > - **OpenPhish** community feed provides **no timestamps** (`source_timestamp` is null).
 > - **Tranco** ranks domains by traffic/popularity, **not** safety. Popular domains can be compromised or host user-generated abuse, so Tranco domains are never assumed safe automatically.
 > - Review each source's terms of use before redistributing raw data publicly; raw/interim/processed datasets are gitignored in this repository.
@@ -66,7 +67,7 @@ flowchart TD
 4. **Track multi-day snapshots & SHA-256 deduplication** (`src/build_snapshot_history.py`):
    - Scans all dated raw files in `data/raw/openphish/feed_*.txt` and `data/raw/phishtank/online-valid_*.csv.gz`.
    - Computes SHA-256 hashes to detect unchanged duplicate feeds (found PhishTank `2026-12-24` == `2026-12-23`).
-   - Records `first_observed_date`, `last_observed_date`, and `observation_days` per `(normalized_url, source)` in `data/processed/phishing_snapshot_history.csv` (`41,278` observations, `41,277` unique `normalized_url`; `1` URL appears in both PhishTank and OpenPhish).
+   - Records `first_observed_date`, `last_observed_date`, and `observation_days` per `(normalized_url, source)` in `data/processed/phishing_snapshot_history.csv`; the latest collected OpenPhish snapshot is `2027-01-01`.
    - Writes the audit manifest to `data/processed/phishing_snapshot_manifest.csv`.
 
 ### B. Benign Candidate URLs (`label = 0`, Provisional)

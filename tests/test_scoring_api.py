@@ -38,7 +38,11 @@ def api_client(tmp_path):
         rate_limit_register=50,
         rate_limit_window_seconds=60,
     )
-    with TestClient(app) as client:
+    with TestClient(
+        app,
+        base_url="http://127.0.0.1:8000",
+        client=("127.0.0.1", 50000),
+    ) as client:
         key = client.post("/register").json()["api_key"]
         yield client, {"X-API-Key": key}, db_path, app
 
@@ -187,6 +191,61 @@ def test_stats_store_only_domain_and_score(api_client):
     assert "SUPER_SECRET_TOKEN_12345" not in serialized
     assert "reset-password" not in serialized
     assert secret_url not in serialized
+
+
+def test_dashboard_aggregates_and_evaluation_report(api_client):
+    client, _, _, app = api_client
+    store = app.state.detector["store"]
+    store.record_stat("phish.example", 0.99, "high")
+    store.record_stat("phish.example", 0.91, "high")
+    store.record_stat("benign.example", 0.25, "low")
+    store.record_stat("review.example", 0.45, "medium")
+
+    stats_response = client.get("/dashboard/stats")
+    assert stats_response.status_code == 200
+    stats = stats_response.json()
+    assert stats["total_scanned"] == 4
+    assert stats["label_counts"] == {"low": 1, "medium": 1, "high": 2}
+    assert stats["daily_scan_counts"][-1]["count"] == 4
+    assert stats["top_flagged_domains"][0] == {
+        "domain": "phish.example",
+        "count": 2,
+        "avg_score": 0.95,
+    }
+    buckets = {item["range"]: item["count"] for item in stats["score_distribution"]}
+    assert buckets["0.9-1.0"] == 2
+    assert buckets["0.2-0.3"] == 1
+    assert buckets["0.4-0.5"] == 1
+
+    evaluation_response = client.get("/dashboard/evaluation")
+    assert evaluation_response.status_code == 200
+    evaluation = evaluation_response.json()
+    assert evaluation["model_name"] == "hgb_lexical_no_path_len"
+    assert evaluation["metrics"]["pr_auc"] == 0.9955
+    assert client.get("/dashboard/").status_code == 200
+    assert client.get("/dashboard/evaluation.html").status_code == 200
+
+
+def test_dashboard_endpoints_reject_remote_and_cross_origin_requests(tmp_path):
+    remote_app = create_app(db_path=tmp_path / "dashboard_remote.db")
+    with TestClient(
+        remote_app,
+        base_url="http://127.0.0.1:8000",
+        client=("192.0.2.10", 50000),
+    ) as remote_client:
+        assert remote_client.get("/dashboard/stats").status_code == 403
+
+    local_app = create_app(db_path=tmp_path / "dashboard_local.db")
+    with TestClient(
+        local_app,
+        base_url="http://127.0.0.1:8000",
+        client=("127.0.0.1", 50000),
+    ) as local_client:
+        response = local_client.get(
+            "/dashboard/stats",
+            headers={"Origin": "http://attacker.example"},
+        )
+        assert response.status_code == 403
 
 
 def test_p95_latency_within_budget(api_client):
